@@ -1,0 +1,11 @@
+---
+/* A labelled value on a slip. */
+import { cx, label as labelClass } from "./styles";
+
+interface Props { label: string; class?: string; [attr: string]: unknown }
+const { label, class: cls, ...attrs } = Astro.props;
+---
+<div class={cx("grid gap-1 bg-slip-tile px-3.5 py-2.5", cls)} {...attrs}>
+  <span class={labelClass}>{label}</span>
+  <span class="font-mono text-lg leading-tight font-medium"><slot /></span>
+</div>

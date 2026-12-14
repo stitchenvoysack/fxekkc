@@ -1,0 +1,147 @@
+---
+import PixelIcon from "../PixelIcon.astro";
+import Button from "../ui/Button.astro";
+import Disclosure from "../ui/Disclosure.astro";
+import Printer from "../ui/Printer.astro";
+import QrCode from "../ui/QrCode.astro";
+import Receipt from "../ui/Receipt.astro";
+import TrustNote from "../ui/TrustNote.astro";
+import { cx, label } from "../ui/styles";
+import data from "../../data/donations.json";
+import { pickStrings, useTranslations, type Locale } from "../../i18n/ui";
+import { DONATION_CATEGORIES, listed, type Donation } from "../../lib/donations";
+
+interface Props { lang: Locale }
+const { lang } = Astro.props;
+const t = useTranslations(lang);
+const list = (data as Donation[]).filter((d) => listed(d));
+const descriptions = Object.fromEntries(list.map((d) => [d.id, d.description[lang]]));
+const categories = Object.fromEntries(DONATION_CATEGORIES.map((c) => [c, t(`dn_cat_${c}`)]));
+const strings = pickStrings(lang, ["dn_source", "qr_alt", "dn_tx_desc", "copied"]);
+const site = (url: string) => new URL(url).hostname.replace(/^www\./, "");
+const tab = "relative inline-flex min-h-11 shrink-0 cursor-pointer items-center whitespace-nowrap px-3 font-pixel text-sm text-ash has-checked:bg-graphite has-checked:text-cream has-focus-visible:outline-2 has-focus-visible:outline-orange";
+---
+<div id="donate-tool" class="grid grid-cols-1 gap-8" data-strings={strings} data-lang={lang} data-list={JSON.stringify(list)} data-descriptions={JSON.stringify(descriptions)} data-categories={JSON.stringify(categories)}>
+  <div class="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+    <fieldset class="flex flex-wrap bg-well p-0.5 min-w-0 max-sm:w-full max-sm:flex-nowrap max-sm:overflow-x-auto" aria-label={t("dn_all")}>
+      <label class={tab}><input type="radio" name="category" value="" class="sr-only" checked />{t("dn_all")}</label>
+      {DONATION_CATEGORIES.map((c) => <label class={tab}><input type="radio" name="category" value={c} class="sr-only" />{categories[c]}</label>)}
+    </fieldset>
+    <Button data-spin class="max-sm:w-full"><PixelIcon name="dice" size={18} />{t("dn_spin")}</Button>
+  </div>
+
+  <Printer idle={t("dn_spin")} aria-live="polite">
+    <Receipt>
+      <div class="grid grid-cols-1 gap-x-8 gap-y-6 md:grid-cols-[230px_minmax(0,1fr)]">
+        <QrCode brackets={t("scan_to_pay")} data-qr-box class="mx-auto w-full max-w-[250px] self-start" />
+        <div class="grid min-w-0 content-start gap-3">
+          <span data-category class="w-fit bg-ink px-2.5 py-1 font-pixel text-xs tracking-wider text-orange uppercase"></span>
+          <h2 data-name class="font-pixel text-[clamp(1.6rem,4vw,2.2rem)] leading-tight"></h2>
+          <p data-desc class="text-[0.9375rem] text-graphite"></p>
+          <p data-address class="grid grid-cols-4 gap-1 font-mono text-[0.875rem] sm:grid-cols-6 lg:grid-cols-8"></p>
+          <div class="mt-1 flex flex-wrap gap-2">
+            <a data-open class="inline-flex min-h-11 items-center justify-center gap-2 border-2 border-ink bg-ink px-4 font-pixel text-sm text-orange no-underline hover:bg-graphite max-sm:w-full"><PixelIcon name="heart" size={14} />{t("card_open")}</a>
+            <button type="button" data-copy-from="#donate-address" class="inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 border-2 border-ink px-4 font-pixel text-sm text-ink hover:bg-ink hover:text-paper max-sm:w-full"><PixelIcon name="copy" size={14} /><span>{t("card_copy_address")}</span></button>
+            <span id="donate-address" hidden></span>
+            <a data-source rel="noopener noreferrer" target="_blank" class="inline-flex items-center gap-1.5 self-center px-2 text-sm text-graphite underline underline-offset-3 hover:text-ink"><span data-source-site></span><PixelIcon name="external" size={10} /></a>
+          </div>
+        </div>
+      </div>
+      <Fragment slot="footer">
+        <span data-memo class={label}></span>
+        <span class={cx(label, "ml-auto")}>xmr.fan</span>
+      </Fragment>
+    </Receipt>
+  </Printer>
+
+  <TrustNote icon="info" class="border-t-2 border-graphite pt-5">{t("dn_note")}</TrustNote>
+
+  <Disclosure title={t("dn_list_t", { n: list.length })}>
+    <ul class="grid gap-2 sm:grid-cols-2">
+      {list.map((d) => (
+        <li class="grid content-start gap-1 border-l-4 border-graphite bg-ink px-4 py-3 hover:border-orange">
+          <a class="font-pixel text-[0.9375rem] text-cream no-underline hover:text-orange" href={`#${d.id}`} data-pick={d.id}>{d.name}</a>
+          <span class="text-sm text-ash">{descriptions[d.id]}</span>
+          <a class="text-xs text-slip-ink underline underline-offset-3 hover:text-orange" href={d.source} rel="noopener noreferrer">{site(d.source)}</a>
+        </li>
+      ))}
+    </ul>
+  </Disclosure>
+</div>
+
+<script>
+  import { readStrings } from "../../i18n/format";
+  import type { Locale } from "../../i18n/ui";
+  import { addressGroups } from "../../lib/address";
+  import { spin, type Donation } from "../../lib/donations";
+  import { buildUri } from "../../lib/monero";
+  import { bindCopyButtons } from "../ui/copy";
+  import { printer } from "../ui/printer";
+  import { qrBox } from "../ui/qr";
+
+  const root = document.getElementById("donate-tool")!;
+  const t = readStrings(root);
+  const lang = root.dataset.lang as Locale;
+  const list: Donation[] = JSON.parse(root.dataset.list!);
+  const descriptions: Record<string, string> = JSON.parse(root.dataset.descriptions!);
+  const categories: Record<string, string> = JSON.parse(root.dataset.categories!);
+  const $ = <T extends HTMLElement = HTMLElement>(s: string) => root.querySelector<T>(s)!;
+  const longDate = new Intl.DateTimeFormat(lang, { dateStyle: "long", timeZone: "UTC" });
+  const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let current: Donation | undefined, spinning = false;
+  const print = printer($("[data-printer]"));
+  const showQr = qrBox($("[data-qr-box]"));
+
+  const category = () => (root.querySelector<HTMLInputElement>("input[name=category]:checked")?.value ?? "");
+  const pool = () => list.filter((d) => !category() || d.category === category());
+
+  function show(d: Donation) {
+    current = d;
+    $("[data-name]").textContent = d.name;
+    $("[data-desc]").textContent = descriptions[d.id];
+    $("[data-category]").textContent = categories[d.category];
+    $("[data-address]").replaceChildren(...addressGroups(d.address).map((g, i, all) => {
+      const span = document.createElement("span");
+      span.textContent = g;
+      span.className = `py-1 text-center ${i === 0 || i === all.length - 1 ? "bg-[#ffe3cc] font-bold text-flame" : "bg-slip-tile"}`;
+      return span;
+    }));
+    $("#donate-address").textContent = d.address;
+    const uri = buildUri({ address: d.address, name: d.name, description: t("dn_tx_desc", { name: d.name }) });
+    $<HTMLAnchorElement>("[data-open]").href = uri;
+    showQr(uri, t("qr_alt"));
+    $<HTMLAnchorElement>("[data-source]").href = d.source;
+    $("[data-source-site]").textContent = new URL(d.source).hostname.replace(/^www\./, "");
+    $("[data-memo]").textContent = t("dn_tx_desc", { name: d.name });
+    print.set("ok", t("dn_source", { site: new URL(d.source).hostname.replace(/^www\./, ""), date: longDate.format(new Date(`${d.checked}T00:00:00Z`)) }), { feed: true });
+    history.replaceState(null, "", `#${d.id}`);
+  }
+
+  /** Flicks through names like a slot machine, slowing down, then lands on the pick. */
+  async function roll() {
+    const pick = spin(pool(), current?.id);
+    if (!pick || spinning) return;
+    spinning = true;
+    if (!reducedMotion && current) {
+      // The slot flicks through names like a slot machine, slowing down, before the ticket prints.
+      for (const delay of [50, 50, 60, 70, 80, 100, 120, 150, 190]) {
+        print.set("working", spin(list, undefined)!.name);
+        await new Promise((r) => setTimeout(r, delay));
+      }
+    }
+    show(pick);
+    spinning = false;
+  }
+
+  $("[data-spin]").addEventListener("click", roll);
+  root.querySelectorAll<HTMLInputElement>("input[name=category]").forEach((r) => r.addEventListener("change", roll));
+  root.querySelectorAll<HTMLAnchorElement>("[data-pick]").forEach((a) => a.addEventListener("click", (e) => {
+    e.preventDefault();
+    show(list.find((d) => d.id === a.dataset.pick)!);
+    $("[data-printer]").scrollIntoView({ block: "center", behavior: reducedMotion ? "auto" : "smooth" });
+  }));
+
+  bindCopyButtons(root, t("copied"));
+  const linked = list.find((d) => d.id === location.hash.slice(1));
+  linked ? show(linked) : roll();
+</script>

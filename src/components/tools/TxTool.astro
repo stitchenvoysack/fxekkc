@@ -1,0 +1,298 @@
+---
+import PixelIcon from "../PixelIcon.astro";
+import NodeSource from "../live/NodeSource.astro";
+import Button from "../ui/Button.astro";
+import Printer from "../ui/Printer.astro";
+import Receipt from "../ui/Receipt.astro";
+import Stamp from "../ui/Stamp.astro";
+import TrustNote from "../ui/TrustNote.astro";
+import { cx, field, label, link, message } from "../ui/styles";
+import { localePath, pickStrings, useTranslations, type Locale } from "../../i18n/ui";
+import { UNLOCK_BLOCKS } from "../../lib/tx";
+
+interface Props { lang: Locale }
+const { lang } = Astro.props;
+const t = useTranslations(lang);
+const strings = pickStrings(lang, [
+  "tx_t_pool", "tx_t_confirming", "tx_t_fail", "tx_t_spendable", "tx_pool_note", "tx_confirming_note", "tx_spendable_sub", "tx_m_waiting", "tx_m_in", "tx_m_pool_sub", "tx_m_unlocked_sub",
+  "tx_block", "tx_blocks", "tx_coinbase", "tx_locked", "tx_locked_time", "tx_not_found", "v_err_txid", "tx_n_notify", "tx_n_note", "tx_n_off", "tx_n_denied",
+  "tx_n_mined", "tx_n_spendable", "tx_live", "tx_pool", "tx_spendable", "tx_looking", "tx_n_double", "tx_confirming", "live_error", "dur_s", "dur_min", "dur_h", "dur_d", "dur_y",
+]);
+const MILESTONES = [
+  { key: "pool", name: t("tx_m_pool"), align: "text-left" },
+  { key: "mined", name: t("tx_m_mined"), align: "text-center" },
+  { key: "unlocked", name: t("tx_m_unlocked"), align: "text-right" },
+];
+const DETAILS = [
+  { key: "mined", name: t("tx_mined") },
+  { key: "height", name: t("tx_block_height") },
+  { key: "fee", name: t("tx_fee") },
+  { key: "size", name: t("tx_size") },
+  { key: "io", name: t("tx_io") },
+  { key: "ring", name: t("tx_ring") },
+  { key: "extra", name: t("a_type") },
+];
+---
+<div id="tx-tool" class="grid gap-8" data-strings={strings} data-lang={lang} data-verify={localePath(lang, "/verify")}>
+  <form data-form class="grid gap-2.5" novalidate>
+    <div class="flex items-baseline justify-between gap-4">
+      <label for="tx-id" class="font-pixel text-sm tracking-[0.2em] text-cream uppercase">{t("tx_id")}</label>
+      <button type="button" data-example class={link}>{t("try_example")}</button>
+    </div>
+    <div class="flex flex-col gap-3 sm:flex-row">
+      <input id="tx-id" name="txid" spellcheck="false" autocomplete="off" autocapitalize="off" class={cx(field, "min-w-0 flex-1 font-mono text-[0.8125rem]")} aria-describedby="tx-message" autofocus />
+      <Button type="submit" class="sm:w-36">{t("tx_track")}</Button>
+    </div>
+    <p id="tx-message" class={message}></p>
+  </form>
+
+  <Printer feed={false} idle={t("tx_printer_idle")} data-board class="group/tx" aria-live="polite">
+    <Receipt>
+      <div class="flex flex-wrap items-start justify-between gap-x-6 gap-y-4">
+        <div class="grid min-w-0 flex-1 basis-64 gap-1">
+          <b data-title class="font-pixel text-3xl font-normal tracking-[0.08em] uppercase sm:text-4xl"></b>
+          <span data-subtitle class="text-[0.875rem] text-graphite"></span>
+          <p data-failure class="text-[1rem] text-danger" hidden></p>
+        </div>
+        <Stamp class="mt-1 mr-2 shrink-0" />
+      </div>
+
+      <div class="grid grid-cols-1 gap-x-10 gap-y-6 group-data-[stage=fail]/tx:hidden lg:grid-cols-2">
+        <div class="grid content-start gap-6">
+          <ol class="relative grid grid-cols-3" aria-hidden="true">
+            <li class="absolute top-[6px] right-2 left-2 grid grid-cols-2 gap-0">
+              <span data-line="0" class="h-1 bg-slip-line"></span>
+              <span data-line="1" class="h-1 bg-slip-line"></span>
+            </li>
+            {MILESTONES.map((m, i) => (
+              <li class:list={["relative grid content-start gap-1", m.align, i === 1 ? "justify-items-center" : i === 2 ? "justify-items-end" : "justify-items-start"]}>
+                <span data-dot={m.key} class="grid size-4 place-items-center bg-slip-line"><i class="size-2 bg-paper"></i></span>
+                <span class={cx(label, "mt-2")}>{m.name}</span>
+                <span data-sub={m.key} class="text-[0.8125rem] text-ink sm:text-sm">–</span>
+              </li>
+            ))}
+          </ol>
+          <div class="grid gap-2">
+            <div class={cx(label, "flex justify-between")}>
+              <span>{t("tx_unlock")}</span><span data-blocks>{t("tx_blocks", { n: 0 })}</span>
+            </div>
+            <ol data-pips class="grid grid-cols-10 gap-1" aria-hidden="true">
+              {Array.from({ length: UNLOCK_BLOCKS }, () => <li class="h-3.5 bg-slip-tile"></li>)}
+            </ol>
+          </div>
+          <p data-warning class="text-[0.875rem] text-danger" hidden>{t("tx_double")}</p>
+        </div>
+        <dl aria-label={t("tx_details")}>
+          <div class="flex items-baseline justify-between gap-4 border-b-2 border-dotted border-slip-line pb-2">
+            <dt class={label}>{t("tx_confirmations")}</dt>
+            <dd data-confirmations class="font-pixel text-lg"></dd>
+          </div>
+          {DETAILS.map((d) => (
+            <div data-row={d.key} class="flex items-baseline justify-between gap-4 border-b-2 border-dotted border-slip-line py-2 last:border-0">
+              <dt class="text-sm text-graphite">{d.name}</dt>
+              <dd data-value={d.key} class="text-right font-mono text-sm text-ink"></dd>
+            </div>
+          ))}
+        </dl>
+      </div>
+
+      <Fragment slot="footer">
+        <span class={label}>TX</span>
+        <span data-tx class="min-w-0 truncate font-mono text-[0.8125rem]">…</span>
+        <span class={cx(label, "ml-auto")}>xmr.fan</span>
+      </Fragment>
+    </Receipt>
+
+    <div class="mt-5 flex flex-wrap items-center gap-3 group-data-[stage=fail]/tx:hidden">
+      <Button variant="ghost" data-notify aria-pressed="false"><PixelIcon name="sound" size={16} class="text-orange" /><span>{t("tx_n_notify")}</span></Button>
+      <Button variant="ghost" href="#" data-verify-link><PixelIcon name="check" size={16} class="text-orange" />{t("tx_check")}</Button>
+      <p class="basis-full text-sm text-ash sm:basis-auto">{t("tx_hidden_amounts")}</p>
+    </div>
+    <p data-notify-note class="mt-2 text-sm text-ash" hidden></p>
+  </Printer>
+
+  <div class="grid gap-3 border-t-2 border-graphite pt-5">
+    <TrustNote>{t("tx_privacy")}</TrustNote>
+    <NodeSource lang={lang} dark />
+  </div>
+</div>
+
+<script>
+  import { liveTask } from "../live/live";
+  import { shortAddressHtml } from "../ui/address-input";
+  import { printer } from "../ui/printer";
+  import { readStrings } from "../../i18n/format";
+  import type { Locale } from "../../i18n/ui";
+  import { playChime, unlockChime } from "../../lib/chime";
+  import { formatDuration } from "../../lib/duration";
+  import { EXAMPLE_PAYMENT } from "../../lib/examples";
+  import { picoToXmr } from "../../lib/monero";
+  import { call, getInfo } from "../../lib/node-client";
+  import { BLOCK_SECONDS } from "../../lib/nodes";
+  import { isTxid } from "../../lib/txproof";
+  import { txStage, txSummary, UNLOCK_BLOCKS } from "../../lib/tx";
+
+  const root = document.getElementById("tx-tool")!;
+  const t = readStrings(root);
+  const lang = root.dataset.lang as Locale;
+  const form = root.querySelector<HTMLFormElement>("[data-form]")!;
+  const board = root.querySelector<HTMLElement>("[data-board]")!;
+  const print = printer(board);
+  const input = form.elements.namedItem("txid") as HTMLInputElement;
+  const $ = <T extends HTMLElement = HTMLElement>(s: string) => root.querySelector<T>(s)!;
+  const num = new Intl.NumberFormat(lang);
+  const dateTime = new Intl.DateTimeFormat(lang, { dateStyle: "medium", timeStyle: "short" });
+  const REFRESH_MS = 30_000;
+  const DONE = "bg-ok", NOW = "bg-flame", TODO = "bg-slip-line";
+
+  interface Found { as_json: string; as_hex: string; pruned_as_hex?: string; in_pool: boolean; block_height: number; block_timestamp: number; double_spend_seen: boolean }
+
+  let current = "", timer: ReturnType<typeof setTimeout> | undefined;
+  const baseTitle = document.title;
+
+  /* Alerts fire when the transaction is mined, when it becomes spendable, and if a
+     conflicting transaction shows up. */
+  let notify = false, lastStage: string | undefined, lastDouble = false;
+  const notifyBtn = $<HTMLButtonElement>("[data-notify]"), notifyNote = $("[data-notify-note]");
+
+  notifyBtn.addEventListener("click", async () => {
+    notify = !notify;
+    notifyBtn.setAttribute("aria-pressed", String(notify));
+    notifyBtn.querySelector("span")!.textContent = t(notify ? "tx_n_off" : "tx_n_notify");
+    notifyNote.hidden = !notify;
+    if (!notify) return;
+    unlockChime();
+    playChime();
+    notifyNote.textContent = t("tx_n_note");
+    if ("Notification" in window && Notification.permission === "default") await Notification.requestPermission();
+    if (!("Notification" in window) || Notification.permission === "denied") notifyNote.textContent = `${t("tx_n_note")} ${t("tx_n_denied")}`;
+  });
+
+  function alertUser(title: string, body: string, success: boolean) {
+    if (!notify) return;
+    playChime(success);
+    if ("Notification" in window && Notification.permission === "granted") {
+      const n = new Notification(title, { body, icon: "/icon-192.png", tag: current });
+      n.onclick = () => { window.focus(); n.close(); };
+    }
+  }
+
+  const paint = (el: Element, color: string) => { el.classList.remove(DONE, NOW, TODO, "bg-danger", "bg-graphite", "bg-slip-tile"); el.classList.add(color); };
+
+  function stamp(tone: "ok" | "warn" | "bad", text: string) {
+    const el = $("[data-stamp]");
+    el.dataset.tone = tone;
+    el.textContent = text;
+  }
+
+  function fail(text: string) {
+    board.dataset.stage = "fail";
+    $("[data-title]").textContent = "";
+    $("[data-subtitle]").textContent = "";
+    $("[data-failure]").textContent = text;
+    $("[data-failure]").hidden = false;
+    stamp("bad", t("tx_t_fail"));
+    print.set("bad", t("tx_t_fail"));
+  }
+
+  async function load(txid: string) {
+    clearTimeout(timer);
+    let found: Found | undefined, height: number;
+    try {
+      const [r, info] = await Promise.all([call<{ txs?: Found[] }>("/get_transactions", { txs_hashes: [txid], decode_as_json: true }), getInfo()]);
+      found = r.txs?.[0]; height = info.height;
+    } catch {
+      return fail(t("live_error"));
+    }
+    if (txid !== current) return;
+    if (!found) return fail(t("tx_not_found"));
+    const summary = txSummary(found.as_json);
+    if (!summary) return fail(t("tx_not_found"));
+    $("[data-failure]").hidden = true;
+
+    const confirmations = found.in_pool ? 0 : height - found.block_height;
+    const stage = txStage(found.in_pool, confirmations);
+    const done = Math.min(confirmations, UNLOCK_BLOCKS);
+    const spendable = stage === "spendable";
+    board.dataset.stage = stage;
+
+    $("[data-title]").textContent = stage === "pool" ? t("tx_pool") : stage === "confirming" ? t("tx_confirming", { n: confirmations }) : t("tx_spendable");
+    $("[data-title]").classList.toggle("text-ok", spendable);
+    stamp(spendable ? "ok" : "warn", t(`tx_t_${stage}`));
+    print.set(spendable ? "ok" : "warn", spendable ? `✓ ${t("tx_t_spendable")}` : t("tx_live"));
+    $("[data-subtitle]").textContent = stage === "pool" ? t("tx_pool_note")
+      : stage === "confirming" ? t("tx_confirming_note", { time: formatDuration((UNLOCK_BLOCKS - confirmations) * BLOCK_SECONDS, t, lang) })
+      : t("tx_spendable_sub");
+    $("[data-confirmations]").textContent = num.format(confirmations);
+
+    // Timeline: in the mempool, mined, unlocked.
+    paint($("[data-dot=pool]"), found.in_pool ? NOW : DONE);
+    paint($("[data-dot=mined]"), found.in_pool ? TODO : DONE);
+    paint($("[data-dot=unlocked]"), spendable ? DONE : found.in_pool ? TODO : NOW);
+    paint($("[data-line='0']"), found.in_pool ? TODO : DONE);
+    paint($("[data-line='1']"), spendable ? DONE : TODO);
+    $("[data-sub=pool]").textContent = t("tx_m_pool_sub");
+    $("[data-sub=mined]").textContent = found.in_pool ? t("tx_m_waiting") : t("tx_block", { n: num.format(found.block_height) });
+    $("[data-sub=unlocked]").textContent = spendable ? t("tx_m_unlocked_sub")
+      : t("tx_m_in", { time: formatDuration((UNLOCK_BLOCKS - confirmations) * BLOCK_SECONDS, t, lang) });
+
+    $("[data-blocks]").textContent = t("tx_blocks", { n: done });
+    [...$("[data-pips]").children].forEach((pip, i) => paint(pip, i < done ? (spendable ? DONE : NOW) : "bg-slip-tile"));
+
+    notifyBtn.hidden = spendable;
+    if (spendable) notifyNote.hidden = true;
+    document.title = spendable ? `✓ ${baseTitle}` : `(${done}/${UNLOCK_BLOCKS}) ${baseTitle}`;
+    if (lastStage && stage !== lastStage) {
+      const body = t("tx_confirming", { n: done });
+      if (spendable) alertUser(t("tx_n_spendable"), body, true);
+      else if (lastStage === "pool") alertUser(t("tx_n_mined"), body, false);
+    }
+    if (found.double_spend_seen && !lastDouble) alertUser(t("tx_n_double"), txid.slice(0, 16), false);
+    lastStage = stage;
+    lastDouble = found.double_spend_seen;
+    $("[data-warning]").hidden = !found.double_spend_seen;
+
+    const bytes = (found.as_hex || found.pruned_as_hex || "").length / 2;
+    const extra = summary.coinbase ? t("tx_coinbase")
+      : summary.unlockTime > 500_000_000 ? t("tx_locked_time", { date: dateTime.format(summary.unlockTime * 1000) })
+      : summary.unlockTime > 0 ? t("tx_locked", { height: num.format(summary.unlockTime) }) : "";
+    const values: Record<string, string> = {
+      mined: found.in_pool ? "" : dateTime.format(found.block_timestamp * 1000),
+      height: found.in_pool ? "" : `#${num.format(found.block_height)}`,
+      fee: summary.coinbase || !bytes ? "" : `<span class="text-slip-ink">${num.format(Math.round(summary.fee / bytes))} pico/B · </span>${picoToXmr(String(summary.fee))} XMR`,
+      size: bytes ? `${num.format(bytes)} B` : "",
+      io: `${summary.inputs} / ${summary.outputs}`,
+      ring: summary.ringSize ? String(summary.ringSize) : "",
+      extra,
+    };
+    for (const [key, value] of Object.entries(values)) {
+      $(`[data-row=${key}]`).hidden = !value;
+      $(`[data-value=${key}]`).innerHTML = value;
+    }
+    $<HTMLAnchorElement>("[data-verify-link]").href = `${root.dataset.verify}#tx=${txid}`;
+
+    if (!spendable) timer = setTimeout(() => load(txid), REFRESH_MS);
+  }
+
+  function track() {
+    const txid = input.value.trim().toLowerCase();
+    const ok = isTxid(txid);
+    input.setAttribute("aria-invalid", String(!!txid && !ok));
+    $("#tx-message").textContent = txid && !ok ? t("v_err_txid") : "";
+    if (!ok) return;
+    if (txid !== current) { lastStage = undefined; lastDouble = false; print.set("working", t("tx_looking")); }
+    current = txid;
+    $("[data-tx]").innerHTML = shortAddressHtml(txid);
+    history.replaceState(null, "", `#${txid}`);
+    return load(txid);
+  }
+
+  form.addEventListener("submit", (e) => { e.preventDefault(); track(); });
+  $("[data-example]").addEventListener("click", () => { input.value = EXAMPLE_PAYMENT.txid; track(); });
+  input.value = location.hash.slice(1);
+  addEventListener("hashchange", () => {
+    const txid = location.hash.slice(1);
+    if (txid && txid !== current) { input.value = txid; track(); }
+  });
+  liveTask(async () => { if (input.value) await track(); });
+</script>
